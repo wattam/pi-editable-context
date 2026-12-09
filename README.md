@@ -4,7 +4,7 @@ Let the model edit the context it sees on its next request. Edits do not change 
 
 ## Requirements
 
-- Pi 1.8.0. Recheck compatibility before using a newer release.
+- Pi 1.9.0. Recheck compatibility before using a newer release.
 
 ## Install
 
@@ -42,7 +42,7 @@ If you use the parent agent repository's `settings.json`, remove `"-extensions/p
 
 ## Development
 
-Use Node.js 26 and Pi 1.8.0. Run from this package directory:
+Use Node.js 26 and Pi 1.9.0. Run from this package directory:
 
 ```sh
 npm ci
