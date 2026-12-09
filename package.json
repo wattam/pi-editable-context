@@ -1,0 +1,42 @@
+{
+    "name": "pi-editable-context",
+    "version": "0.1.0",
+    "description": "Let the model edit its working context as a JSON file in Pi.",
+    "type": "module",
+    "main": "./index.ts",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Wattam/pi-editable-context.git"
+    },
+    "keywords": [
+        "pi-package"
+    ],
+    "engines": {
+        "node": ">=22.19.0"
+    },
+    "files": [
+        "index.ts"
+    ],
+    "pi": {
+        "extensions": [
+            "./index.ts"
+        ]
+    },
+    "peerDependencies": {
+        "@earendil-works/pi-agent-core": "*",
+        "@earendil-works/pi-ai": "*",
+        "@earendil-works/pi-coding-agent": "*"
+    },
+    "devDependencies": {
+        "@types/node": "26.6.11",
+        "typescript": "6.0.3"
+    },
+    "scripts": {
+        "link:host": "node scripts/link-host.mjs",
+        "typecheck": "tsc -p tsconfig.json",
+        "test": "node --test \"test/**/*.test.ts\"",
+        "test:unit": "node --test \"test/unit/**/*.test.ts\"",
+        "test:integration": "node --test \"test/integration/**/*.test.ts\""
+    }
+}
