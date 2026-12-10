@@ -356,13 +356,15 @@ export function isTranscriptRejection(message: AssistantMessage, status: number 
 export function sectionText(path: string): string {
     return [
         `Your editable context is stored in \`${path}\` as \`{"messages": [...]}\` in Pi's message format. Pi writes it before every request. `
-        + "You can edit it with any tool to remove, shorten, reorder, or insert anything. If the file changes, your version is what gets sent next, "
-        + "followed by any messages added since. Keep every tool call paired with its result. Good context management reduces overhead and removes "
-        + "irrelevant information so you can stay focused and do better work. Replace stale output with the relevant facts and the path to the full "
-        + 'output if one exists. To view an image, add `{"type": "image", "path": "<absolute path>"}` to a user message in the file; you will see it '
-        + "on the next request.",
+        + "You can edit it to remove, shorten, reorder, or insert anything. If the file changes, your version is what gets sent next, "
+        + "followed by any messages added since. Keep every tool call paired with its result. Edit the file with a script, such as `jq` or Node, "
+        + "that selects entries by `role`, `toolCallId`, tool name (`name` on `toolCall` blocks, `toolName` on `toolResult` messages), or tool-call "
+        + "`arguments`. Do not read the whole file. To drop a tool call, remove its `toolCall` block and its `toolResult` message, and delete any "
+        + "assistant message left without content. Good context management reduces overhead and removes irrelevant information so you can stay "
+        + "focused and do better work. Replace stale output with the relevant facts and the path to the full output if one exists. "
+        + 'To view an image, add `{"type": "image", "path": "<absolute path>"}` to a user message in the file; you will see it on the next request.',
         "After each round, Pi appends one `[harness]` line with the round number, the last request's input size and context window, tokens and cost "
-        + "so far, and elapsed time. When the task is done, reply without calling a tool: that reply ends the task, so say what was produced and where.",
+        + "so far, and elapsed time.",
     ].join("\n\n");
 }
 

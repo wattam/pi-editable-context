@@ -32,6 +32,11 @@ function shortenLog(messages: AgentMessage[]): AgentMessage[] {
     });
 }
 
+/** The `context_management` section as Pi renders it, so the request's section compares in one assertion. */
+function managementSection(file: string): string {
+    return `<context_management>\n${sectionText(file)}\n</context_management>`;
+}
+
 async function runTests(pi: Pi) {
     pi.actions.set("log", () => LOG);
     return pi.prompt("run tests", call("log", "call_log"), reply("tests failed"));
@@ -85,12 +90,21 @@ test("the system prompt gains only the context_management section", async (t) =>
     const pi = await startPi(t, { paths });
     const [after] = await pi.prompt("hello", reply("hi"));
     const { context_management: section, ...others } = systemMessage(after).sections ?? {};
-    assert.ok(section?.includes(sectionText(pi.contextPaths.file)), section ?? "no context_management section");
-    assert.ok(systemPrompt(after).includes(sectionText(pi.contextPaths.file)));
+    assert.equal(section, managementSection(pi.contextPaths.file));
+    assert.ok(systemPrompt(after).includes(managementSection(pi.contextPaths.file)));
     assert.deepEqual(others, systemMessage(before).sections ?? {});
     assert.deepEqual(systemMessage(after).content, systemMessage(before).content);
     assert.deepEqual(tools(after), tools(before));
     assert.ok(tools(after).some((tool) => tool.name === TOOL));
+});
+
+test("a session without a file names its temp context file in the context_management section", async (t) => {
+    const paths = workspace(t);
+    const manager = SessionManager.inMemory(paths.cwd);
+    const pi = await startPi(t, { paths, sessionManager: manager });
+    const [request] = await pi.prompt("hello", reply("hi"));
+    const file = join(tmpdir(), `pi-editable-context-${sha256(manager.getSessionId())}`, "session.context.json");
+    assert.equal(systemMessage(request).sections?.context_management, managementSection(file));
 });
 
 test("each completed round appends one harness line that stays out of the Pi session", async (t) => {
