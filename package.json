@@ -33,7 +33,7 @@
         "typescript": "7.1.2"
     },
     "scripts": {
-        "link:host": "node scripts/link-host.mjs",
+        "link:host": "node scripts/link-host.ts",
         "typecheck": "tsc -p tsconfig.json",
         "test": "node --test \"test/**/*.test.ts\"",
         "test:unit": "node --test \"test/unit/**/*.test.ts\"",
