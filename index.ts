@@ -95,14 +95,15 @@ async function readOptional(path: string): Promise<string | undefined> {
     }
 }
 
-async function readState(paths: ContextPaths): Promise<SyncState | undefined> {
+/** Returns the committed state and whether a sync was interrupted before its final journal write. */
+async function readState(paths: ContextPaths): Promise<{ state?: SyncState; interrupted: boolean }> {
     const text = await readOptional(paths.state);
-    if (text === undefined) return undefined;
+    if (text === undefined) return { interrupted: false };
     let journal: { state?: SyncState; prepared?: SyncState } | undefined;
     try {
         journal = JSON.parse(text);
     } catch {
-        return undefined;
+        return { interrupted: false };
     }
     // The staging file disappears only when the prepared context is renamed into place.
     const staged = journal?.prepared && await lstat(`${paths.file}.stage`).catch((error: NodeJS.ErrnoException) => {
@@ -110,7 +111,7 @@ async function readState(paths: ContextPaths): Promise<SyncState | undefined> {
         return undefined;
     });
     const committed = journal?.prepared && !staged ? journal.prepared : journal?.state;
-    return committed?.version === 2 ? committed : undefined;
+    return { state: committed?.version === 2 ? committed : undefined, interrupted: Boolean(journal?.prepared) };
 }
 
 async function prepareTempDirectory(path: string): Promise<void> {
@@ -126,11 +127,11 @@ async function prepareTempDirectory(path: string): Promise<void> {
     }
 }
 
-async function writeAtomic(path: string, text: string): Promise<void> {
+async function writeAtomic(path: string, data: string | Uint8Array): Promise<void> {
     const temporary = `${path}.tmp`;
     await mkdir(dirname(path), { recursive: true });
     try {
-        await writeFile(temporary, text, { mode: 0o600 });
+        await writeFile(temporary, data, { mode: 0o600 });
         await rename(temporary, path);
     } catch (error) {
         await rm(temporary, { force: true }).catch(() => undefined);
@@ -140,6 +141,18 @@ async function writeAtomic(path: string, text: string): Promise<void> {
 
 function sha256(text: string): string {
     return createHash("sha256").update(text).digest("hex");
+}
+
+/** Sync states are never mutated, so each one is stringified once and reused across journal writes. */
+const stateTexts = new WeakMap<SyncState, string>();
+
+function stateText(state: SyncState): string {
+    let text = stateTexts.get(state);
+    if (text === undefined) {
+        text = JSON.stringify(state);
+        stateTexts.set(state, text);
+    }
+    return text;
 }
 
 function serialize(messages: AgentMessage[]): string {
@@ -185,9 +198,7 @@ export async function externalizeImages(messages: AgentMessage[], imageDir: stri
         });
         if (!exists) {
             await mkdir(imageDir, { recursive: true, mode: 0o700 });
-            await writeFile(path, Buffer.from(block.data, "base64"), { flag: "wx", mode: 0o600 }).catch((error: NodeJS.ErrnoException) => {
-                if (error.code !== "EEXIST") throw error;
-            });
+            await writeAtomic(path, Buffer.from(block.data, "base64"));
         }
         return { type: "image", path };
     });
@@ -401,7 +412,7 @@ export default function piEditableContext(pi: ExtensionAPI): void {
     }
 
     async function saveState(next: SyncState): Promise<void> {
-        await writeAtomic(requirePaths().state, JSON.stringify({ state: next }));
+        await writeAtomic(requirePaths().state, `{"state":${stateText(next)}}`);
         state = next;
         stateExisted = true;
     }
@@ -412,7 +423,7 @@ export default function piEditableContext(pi: ExtensionAPI): void {
         const prepared: SyncState = { ...next, version: 2, current: { ...snapshot, hash: sha256(text) } };
         const stage = `${file}.stage`;
         await writeAtomic(stage, text);
-        await writeAtomic(statePath, JSON.stringify({ state, prepared }));
+        await writeAtomic(statePath, `{${state ? `"state":${stateText(state)},` : ""}"prepared":${stateText(prepared)}}`);
         await rename(stage, file);
         state = prepared;
         await saveState(prepared);
@@ -563,10 +574,11 @@ export default function piEditableContext(pi: ExtensionAPI): void {
         const current = contextPaths(ctx.sessionManager.getSessionFile(), ctx.sessionManager.getSessionId());
         if (current.tempDir) await prepareTempDirectory(current.tempDir);
         paths = current;
-        state = await readState(current);
+        const stored = await readState(current);
+        state = stored.state;
         stateExisted = state !== undefined;
-        if (state) await saveState(state);
-        else await rm(current.state, { force: true });
+        if (state && stored.interrupted) await saveState(state);
+        else if (!state) await rm(current.state, { force: true });
         await rm(`${current.file}.stage`, { force: true });
         notes = [];
         sent = undefined;

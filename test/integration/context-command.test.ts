@@ -18,9 +18,11 @@ function compact(value: number): string {
 }
 
 function estimate(messages: AgentMessage[]) {
+    // `/context` reports the prompt and tool declarations in their own categories.
+    const conversation = messages.filter((message) => message.role !== "system");
     const summary = (message: AgentMessage) => message.role === "compactionSummary" || message.role === "branchSummary";
     const sum = (list: AgentMessage[]) => list.reduce((total, message) => total + estimateTokens(message), 0);
-    return { messages: compact(sum(messages.filter((message) => !summary(message)))), summaries: sum(messages.filter(summary)) };
+    return { messages: compact(sum(conversation.filter((message) => !summary(message)))), summaries: sum(conversation.filter(summary)) };
 }
 
 async function report(pi: Pi): Promise<string> {
